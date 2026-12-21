@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spesa a Roma</title>
+<meta name="claude:search" content="Confronto della spesa tra supermercati di Roma con prezzi modificabili. Si scelgono persone e periodo, si vedono i totali per catena e la lista della spesa. Calcolatore di budget alimentare settimanale e mensile.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#eef2ec;--card:#fff;--ink:#17261d;--mut:#54665a;--line:#c5d0c6;--acc:#a3233f;--ok:#1f7a45;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a14;--card:#19261e;--ink:#e8f0e9;--mut:#9db0a2;--line:#334539;--acc:#ff8097;--ok:#67d394;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a14;--card:#19261e;--ink:#e8f0e9;--mut:#9db0a2;--line:#334539;--acc:#ff8097;--ok:#67d394;color-scheme:dark}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}h1{font-size:2rem;margin:8px 0;color:var(--acc)}h2{font-size:1.15rem;margin:24px 0 8px}
+p{color:var(--mut);margin:6px 0}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px}
+input[type=number]{width:76px}button{cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px}
+.r{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px dashed var(--line);align-items:center;font-variant-numeric:tabular-nums}
+.r:last-child{border:0}.best{color:var(--ok);font-weight:700}
+small{color:var(--mut);display:block}.done span{text-decoration:line-through;opacity:.5}
+</style></head><body><main>
+<h1>Spesa a Roma</h1>
+<p>I prezzi iniziali sono <b>stime</b>, non listini reali: le differenze tra catene seguono l’indice nazionale Altroconsumo 2026 sui prodotti più economici (rilevazione febbraio–marzo). Inserisci i prezzi che vedi su volantini o scontrini.</p>
+<div class="row">
+<label>Adulti <input type="number" id="ad" min="0" value="1"></label>
+<label>Bambini <input type="number" id="ba" min="0" value="0"></label>
+<select id="per" aria-label="Periodo"><option value="1">Settimana</option><option value="4.33">Mese</option></select>
+</div>
+<h2>Quanto spendi</h2><div class="box" id="tot"></div><p id="split"></p>
+<h2>Lista della spesa</h2>
+<div class="row"><select id="st" aria-label="Supermercato"></select><button id="copy">Copia lista</button></div>
+<p id="msg" role="status"></p><div class="box" id="list"></div>
+<h2>Prezzi e quantità</h2>
+<p>Scegli un prodotto. La quantità è per adulto a settimana; un bambino conta il 60%.</p>
+<select id="pr" aria-label="Prodotto"></select>
+<div class="box" id="edit"></div>
+<div class="row" style="margin-top:12px"><input id="nn" placeholder="Nuovo prodotto"><input id="np" type="number" step="0.01" min="0" placeholder="Prezzo €"><button id="add">Aggiungi</button></div>
+<p><button id="reset">Ripristina esempio</button></p>
+</main><script>
+const S=[["Conad",1.30],["Coop",1.24],["Carrefour Market",1.35],["Lidl",1.02],["Eurospin",1],["Todis",1.17],["Esselunga",1.22]];
+const B=[["Pasta 500 g",.95,1.5],["Riso 1 kg",2.5,.2],["Pane 500 g",1.8,2],["Passata 700 g",1.2,1],["Latte 1 L",1.5,2],["Uova x6",1.9,1],["Petto di pollo 500 g",5.5,.8],["Carne macinata 500 g",5.8,.5],["Pesce surgelato 400 g",5,.5],["Legumi in scatola",.8,2],["Mozzarella 125 g",1.3,2],["Parmigiano 200 g",4,.25],["Yogurt x2",1,2],["Verdura 1 kg",2.6,2],["Frutta 1 kg",2.4,1.5],["Olio EVO 1 L",9,.2],["Caffè 250 g",3.8,.3],["Biscotti 700 g",2.6,.4],["Carta igienica x8",3.5,.25],["Detersivo",3.5,.15]];
+const fresh=()=>({ad:1,ba:0,per:"1",st:"best",items:B.map(([n,p,q])=>({n,q,p:S.map(s=>+(p*.86*s[1]).toFixed(2)),on:1,c:0}))});
+let d=fresh();try{const x=JSON.parse(localStorage.getItem("spesa2"));if(x&&x.items)d=x}catch(e){}
+const $=i=>document.getElementById(i),eur=v=>v.toLocaleString("it-IT",{style:"currency",currency:"EUR"});
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+let sel=0;
+const save=()=>{try{localStorage.setItem("spesa2",JSON.stringify(d))}catch(e){}};
+const qty=i=>i.on?Math.ceil(i.q*(d.ad+d.ba*.6)*d.per-1e-9):0;
+const total=k=>d.items.reduce((a,i)=>a+qty(i)*i.p[k],0);
+const cheap=i=>i.p.indexOf(Math.min(...i.p));
+function row(box,l,r,c){const e=el("div","r "+(c||""));e.append(el("span",0,l),el("span",0,r));box.append(e)}
+function draw(){
+ const t=S.map((s,k)=>[s[0],total(k),k]).sort((a,b)=>a[1]-b[1]);
+ $("tot").replaceChildren();t.forEach((x,n)=>row($("tot"),x[0]+(n?"":" (il più conveniente)"),eur(x[1])+(n?"  +"+eur(x[1]-t[0][1]):""),n?"":"best"));
+ const mix=d.items.reduce((a,i)=>a+qty(i)*Math.min(...i.p),0);
+ $("split").textContent="Comprando ogni prodotto dove costa meno: "+eur(mix)+" (risparmio di "+eur(t[0][1]-mix)+" rispetto a "+t[0][0]+").";
+ $("list").replaceChildren();
+ d.items.forEach(i=>{const q=qty(i);if(!q)return;const k=d.st==="best"?cheap(i):+d.st;
+  const r=el("label","r"+(i.c?" done":"")),c=el("input"),s=el("span",0,q+" × "+i.n);c.type="checkbox";c.checked=!!i.c;c.onchange=()=>{i.c=c.checked?1:0;save();draw()};
+  if(d.st==="best")s.append(el("small",0,S[k][0]));const left=el("div","row");left.append(c,s);r.append(left,el("span",0,eur(q*i.p[k])));$("list").append(r)});
+ if(!$("list").children.length)row($("list"),"Aggiungi almeno una persona e un prodotto.","")
+}
+function editor(){
+ $("pr").replaceChildren(...d.items.map((i,n)=>new Option(i.n,n)));$("pr").value=sel;
+ const i=d.items[sel],box=$("edit");box.replaceChildren();
+ const field=(l,v,f,type="number")=>{const r=el("label","r"),x=el("input");x.type=type;if(type==="checkbox")x.checked=!!v;else{x.value=v;x.min=0;x.step="0.01"}
+  x.onchange=()=>{f(type==="checkbox"?(x.checked?1:0):Math.max(0,+x.value||0));save();draw()};r.append(el("span",0,l),x);box.append(r)};
+ field("Includi nella spesa",i.on,v=>i.on=v,"checkbox");field("Quantità a settimana",i.q,v=>i.q=v);
+ S.forEach((s,k)=>field("Prezzo "+s[0]+" (€)",i.p[k],v=>i.p[k]=v));
+}
+function init(){$("ad").value=d.ad;$("ba").value=d.ba;$("per").value=d.per;$("st").value=d.st;editor();draw()}
+$("st").append(new Option("Dove costa meno","best"),...S.map((s,k)=>new Option(s[0],k)));
+["ad","ba","per","st"].forEach(k=>$(k).onchange=()=>{const v=$(k).value;d[k]=k==="ad"||k==="ba"?Math.max(0,Math.floor(+v||0)):v;save();draw()});
+$("pr").onchange=()=>{sel=+$("pr").value;editor()};
+$("add").onclick=()=>{const n=$("nn").value.trim(),p=+$("np").value;if(!n||!(p>0)){$("nn").focus();return}d.items.push({n,q:1,p:S.map(()=>p),on:1,c:0});sel=d.items.length-1;$("nn").value=$("np").value="";save();editor();draw()};
+$("copy").onclick=()=>{const t=[...$("list").children].map(r=>"- "+r.innerText.replace(/\n+/g," ")).join("\n");navigator.clipboard.writeText(t).then(()=>$("msg").textContent="Lista copiata",()=>$("msg").textContent="Copia non riuscita: seleziona la lista a mano.")};
+let armed;$("reset").onclick=e=>{if(!armed){armed=1;e.target.textContent="Tocca ancora per cancellare i tuoi prezzi";return}armed=0;e.target.textContent="Ripristina esempio";d=fresh();sel=0;save();init()};
+init();
+</script></body></html>
