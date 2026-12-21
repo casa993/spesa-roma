@@ -23,7 +23,7 @@ small{color:var(--mut);display:block}.done span{text-decoration:line-through;opa
 <div class="row">
 <label>Adulti <input type="number" id="ad" min="0" value="1"></label>
 <label>Bambini <input type="number" id="ba" min="0" value="0"></label>
-<select id="per" aria-label="Periodo"><option value="1">Settimana</option><option value="4.33">Mese</option></select>
+<select id="per" aria-label="Periodo"><option value="d">Giorno</option><option value="1" selected>Settimana</option><option value="4.33">Mese</option></select>
 </div>
 <h2>Quanto spendi</h2><div class="box" id="tot"></div><p id="split"></p>
 <h2>Lista della spesa</h2>
@@ -44,15 +44,17 @@ const $=i=>document.getElementById(i),eur=v=>v.toLocaleString("it-IT",{style:"cu
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let sel=0;
 const save=()=>{try{localStorage.setItem("spesa2",JSON.stringify(d))}catch(e){}};
-const qty=i=>i.on?Math.ceil(i.q*(d.ad+d.ba*.6)*d.per-1e-9):0;
+const qty=i=>i.on?Math.ceil(i.q*(d.ad+d.ba*.6)*(d.per==="d"?1:d.per)-1e-9):0;
 const total=k=>d.items.reduce((a,i)=>a+qty(i)*i.p[k],0);
 const cheap=i=>i.p.indexOf(Math.min(...i.p));
 function row(box,l,r,c){const e=el("div","r "+(c||""));e.append(el("span",0,l),el("span",0,r));box.append(e)}
 function draw(){
+ const g=v=>eur(d.per==="d"?v/7:v);
+ $("msg").textContent=d.per==="d"?"I totali sono la media al giorno. La lista resta quella della settimana, con confezioni intere.":"";
  const t=S.map((s,k)=>[s[0],total(k),k]).sort((a,b)=>a[1]-b[1]);
- $("tot").replaceChildren();t.forEach((x,n)=>row($("tot"),x[0]+(n?"":" (il più conveniente)"),eur(x[1])+(n?"  +"+eur(x[1]-t[0][1]):""),n?"":"best"));
+ $("tot").replaceChildren();t.forEach((x,n)=>row($("tot"),x[0]+(n?"":" (il più conveniente)"),g(x[1])+(n?"  +"+g(x[1]-t[0][1]):""),n?"":"best"));
  const mix=d.items.reduce((a,i)=>a+qty(i)*Math.min(...i.p),0);
- $("split").textContent="Comprando ogni prodotto dove costa meno: "+eur(mix)+" (risparmio di "+eur(t[0][1]-mix)+" rispetto a "+t[0][0]+").";
+ $("split").textContent="Comprando ogni prodotto dove costa meno: "+g(mix)+" (risparmio di "+g(t[0][1]-mix)+" rispetto a "+t[0][0]+").";
  $("list").replaceChildren();
  d.items.forEach(i=>{const q=qty(i);if(!q)return;const k=d.st==="best"?cheap(i):+d.st;
   const r=el("label","r"+(i.c?" done":"")),c=el("input"),s=el("span",0,q+" × "+i.n);c.type="checkbox";c.checked=!!i.c;c.onchange=()=>{i.c=c.checked?1:0;save();draw()};
